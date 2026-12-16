@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>標案情報</title>
+<style>
+:root{--bg:#f5f4f0;--card:#fff;--ink:#1d1d1f;--mute:#6b6b70;--line:#e6e3dc;--acc:#1f5eff;--acc2:#e9efff;--good:#13804a;--goodbg:#e3f5ea;--bad:#c0392b;--badbg:#fbe6e3;--warn:#a35f00;--warnbg:#fff1dc;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 14px rgba(0,0,0,.04)}
+@media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e21;--ink:#ececef;--mute:#9a9aa2;--line:#2e2e33;--acc:#6d95ff;--acc2:#22283a;--good:#4cc38a;--goodbg:#173326;--bad:#ff7b6b;--badbg:#3a1f1c;--warn:#f0b057;--warnbg:#3a2c16;--shadow:none}}
+*{box-sizing:border-box}
+html{scroll-padding-top:120px}
+body{margin:0;font:15px/1.55 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:10;background:var(--card);border-bottom:1px solid var(--line)}
+.bar1{display:flex;align-items:center;gap:10px;padding:10px 20px}
+#back{display:flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;padding:6px 12px 6px 9px;font:inherit;font-size:14px;cursor:pointer;flex:none}
+#back:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+#back:disabled{opacity:.35;cursor:default}
+#back svg{width:16px;height:16px}
+header h1{font-size:17px;margin:0 8px 0 4px;white-space:nowrap;cursor:pointer}
+nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}
+nav::-webkit-scrollbar{display:none}
+nav a{padding:7px 12px;border-radius:8px;color:var(--mute);text-decoration:none;white-space:nowrap;font-size:14.5px}
+nav a:hover{color:var(--ink)}
+nav a.on{background:var(--acc2);color:var(--acc);font-weight:600}
+#crumbs{display:flex;gap:6px;align-items:center;padding:0 20px 8px;font-size:13px;color:var(--mute);overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+#crumbs:empty{display:none}
+#crumbs a{color:var(--mute);text-decoration:none;max-width:260px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
+#crumbs a:hover{color:var(--acc)}
+#crumbs b{color:var(--ink);font-weight:500;max-width:340px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
+main{max-width:1200px;margin:0 auto;padding:22px 20px 90px}
+.panel{display:none}.panel.on{display:block;animation:fade .15s ease}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+form.q{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--card);padding:16px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;box-shadow:var(--shadow)}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:4px}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);min-width:80px}
+input:focus,select:focus{outline:2px solid var(--acc2);border-color:var(--acc)}
+input.wide{min-width:min(340px,80vw)}
+button{font:inherit;cursor:pointer}
+.go{background:var(--acc);color:#fff;border:0;border-radius:9px;padding:9px 20px;font-weight:600}
+.go:hover{filter:brightness(1.08)}
+.sub{background:var(--card);color:var(--acc);border:1px solid var(--acc);border-radius:9px;padding:8px 14px}
+.ghost{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:4px 10px;font-size:12.5px}
+.ghost:hover{color:var(--acc);border-color:var(--acc)}
+.hint{font-size:12.5px;color:var(--mute);margin:0 2px 12px}
+.recent{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;align-items:center;font-size:12.5px;color:var(--mute)}
+.recent:empty{display:none}
+.recent a{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:3px 11px;color:var(--ink);text-decoration:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent a:hover{border-color:var(--acc);color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 18px 14px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h2{font-size:16.5px;margin:0 0 12px;line-height:1.4}
+.card h3{font-size:13.5px;margin:18px 0 8px;color:var(--mute);font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.head .meta{font-size:12px;color:var(--mute);white-space:nowrap;display:flex;gap:8px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:6px}
+.stat{background:var(--bg);border-radius:11px;padding:10px 12px}
+.stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums;line-height:1.35;word-break:break-all}
+.stat span{font-size:12px;color:var(--mute)}
+.tw{overflow-x:auto;margin:0 -4px}
+.tools{display:flex;gap:8px;align-items:center;margin:0 0 8px}
+.tools input{padding:5px 9px;font-size:13px;min-width:180px}
+.tools .cnt{font-size:12px;color:var(--mute);margin-left:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:500;white-space:nowrap;user-select:none}
+.sortable th{cursor:pointer}.sortable th:hover{color:var(--ink)}
+th.asc::after{content:" ▲";font-size:9px}th.desc::after{content:" ▼";font-size:9px}
+tbody tr:hover td{background:color-mix(in srgb,var(--acc2) 45%,transparent)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+a.lk{color:var(--acc);text-decoration:none;cursor:pointer}a.lk:hover{text-decoration:underline}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:20px;background:var(--bg);color:var(--mute);white-space:nowrap;font-weight:400}
+.tag.g{background:var(--goodbg);color:var(--good)}.tag.r{background:var(--badbg);color:var(--bad)}.tag.w{background:var(--warnbg);color:var(--warn)}
+.bar{height:8px;background:var(--acc);border-radius:4px;min-width:2px;opacity:.85}
+.bars td{padding:4px 8px;border:0}.bars tr:hover td{background:none}
+.err{background:var(--badbg);color:var(--bad);padding:12px 16px;border-radius:11px;margin-bottom:12px}
+.warnbox{background:var(--warnbg);color:var(--warn);padding:10px 14px;border-radius:11px;margin-bottom:12px;font-size:14px}
+.note{font-size:12.5px;color:var(--mute);margin-top:10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.cols>.card{margin-bottom:0}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:5px 12px;font-size:14px}.kv>div:nth-child(odd){color:var(--mute)}
+.loading{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;display:flex;gap:18px;align-items:center;box-shadow:var(--shadow)}
+.spin{width:26px;height:26px;border:3px solid var(--acc2);border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.loading .t{flex:1;min-width:0}.loading .t b{display:block;font-weight:600}.loading .t span{font-size:13px;color:var(--mute)}
+.pbar{height:4px;background:var(--acc2);border-radius:2px;margin-top:8px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);width:0;transition:width .4s}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+.foot{max-width:1200px;margin:-60px auto 0;padding:0 20px 40px;font-size:12px;color:var(--mute);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--card)}
+@media (max-width:700px){.bar1{padding:8px 12px}header h1{display:none}main{padding:14px 10px 80px}#crumbs{padding:0 12px 8px}.card{padding:14px 12px}.kv{grid-template-columns:80px 1fr}.head{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar1">
+    <button id="back" title="返回上一頁（⌘[）" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>返回</button>
+    <h1 onclick="location.hash='#search'">標案情報</h1>
+    <nav id="nav">
+      <a href="#search" data-p="search">找標案</a>
+      <a href="#case" data-p="case">單案分析</a>
+      <a href="#vendor" data-p="vendor">廠商</a>
+      <a href="#unit" data-p="unit">機關</a>
+      <a href="#market" data-p="market">市場行情</a>
+      <a href="#retender" data-p="retender">快要再招標</a>
+      <a href="#h2h" data-p="h2h">兩家交手</a>
+    </nav>
+  </div>
+  <div id="crumbs"></div>
+</header>
+<main>
+
+<section class="panel" id="p-search">
+  <form class="q" data-p="search">
+    <label>關鍵字（OR＝或，空格＝且，-詞＝排除）<input class="wide" name="q" value="影片 OR 宣傳片 OR 微電影 OR 紀錄片" required></label>
+    <label>狀態<select name="kind"><option value="open">招標中（未截止）</option><option value="award">已決標</option><option value="failed">流標</option><option value="all">全部</option></select></label>
+    <label>最近幾天<input name="days" type="number" min="1" placeholder="不限" style="width:86px"></label>
+    <label>預算下限<input name="budget_min" type="number" placeholder="元" style="width:116px"></label>
+    <label>預算上限<input name="budget_max" type="number" placeholder="元" style="width:116px"></label>
+    <label>掃描頁數<input name="pages" type="number" value="3" min="1" max="50" style="width:70px"></label>
+    <button class="go">搜尋</button>
+    <button class="sub" type="button" data-new>今天新上網</button>
+  </form>
+  <p class="hint">每頁 100 則公告，新到舊；找舊案就把掃描頁數加大。快捷鍵：<kbd>/</kbd> 跳到輸入框、<kbd>Esc</kbd> 取消查詢、<kbd>⌘[</kbd> 返回。</p>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+
+<section class="panel" id="p-case">
+  <form class="q" data-p="case">
+    <label>機關代碼<input name="unit" required placeholder="3.19"></label>
+    <label>標案案號<input name="job" required placeholder="1150130138B"></label>
+    <button class="go">分析</button>
+  </form>
+  <p class="hint">通常從「找標案」點案名進來就好，不用自己打代碼。</p>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+
+<section class="panel" id="p-vendor">
+  <form class="q" data-p="vendor">
+    <label>廠商名稱或統編<input class="wide" name="name" required placeholder="可只打關鍵幾個字，異體字也找得到"></label>
+    <label>近幾年<input name="years" type="number" value="3" min="1" max="25" style="width:70px"></label>
+    <label>分析件數上限<input name="limit" type="number" value="120" min="10" style="width:90px"></label>
+    <button class="go">查詢</button>
+  </form>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+
+<section class="panel" id="p-unit">
+  <form class="q" data-p="unit">
+    <label>機關名稱或代碼<input class="wide" name="unit" required placeholder="新竹市政府"></label>
+    <label>只看標題含（選填）<input name="q_f" placeholder="影片 OR 宣傳"></label>
+    <label>近幾年<input name="years" type="number" value="3" min="1" style="width:70px"></label>
+    <button class="go">查詢</button>
+  </form>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+
+<section class="panel" id="p-market">
+  <form class="q" data-p="market">
+    <label>關鍵字<input class="wide" name="q" required value="宣傳影片 OR 形象影片 OR 微電影"></label>
+    <label>近幾年<input name="years" type="number" value="5" min="1" style="width:70px"></label>
+    <label>金額抽樣件數<input name="sample" type="number" value="80" min="10" style="width:80px"></label>
+    <button class="go">分析</button>
+  </form>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+
+<section class="panel" id="p-retender">
+  <form class="q" data-p="retender">
+    <label>關鍵字<input class="wide" name="q" required value="影片 OR 宣傳片"></label>
+    <label>未來幾個月<input name="months" type="number" value="6" min="1" max="12" style="width:70px"></label>
+    <label>至少辦過幾輪<input name="min_rounds" type="number" value="3" min="2" style="width:70px"></label>
+    <button class="go">推估</button>
+  </form>
+  <p class="hint">依同機關同名案歷年的招標月份推估，不是官方預告。</p>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+
+<section class="panel" id="p-h2h">
+  <form class="q" data-p="h2h">
+    <label>廠商 A<input class="wide" name="a" required placeholder="名稱或統編"></label>
+    <label>廠商 B<input class="wide" name="b" required placeholder="名稱或統編"></label>
+    <label>近幾年<input name="years" type="number" value="5" min="1" style="width:70px"></label>
+    <button class="go">比較</button>
+  </form>
+  <div class="recent"></div>
+  <div class="out"></div>
+</section>
+</main>
+
+<footer class="foot">資料來源：政府電子採購網（經 <a class="lk" href="https://pcc-api.openfun.app" target="_blank" rel="noopener">g0v pcc-api</a>）。查詢都在你的瀏覽器裡執行，查過的資料暫存在這台裝置上。<button class="ghost" type="button" id="clearCache">清除暫存</button><button class="ghost" type="button" id="setToken">API 金鑰</button><span id="tokState"></span></footer>
+<script src="pcc.js"></script>
+<script>
+/* ================= 小工具 ================= */
+const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>n==null?'—':(n>=1e8?(n/1e8).toFixed(2)+' 億':n>=1e4?(n>=1e6?Math.round(n/1e4).toLocaleString():(n/1e4).toFixed(1).replace(/\.0$/,''))+' 萬':n.toLocaleString());
+const pc=r=>r==null?'—':(r*100).toFixed(1)+'%';
+const dte=d=>{d=String(d||'');return d.length===8?d.slice(0,4)+'/'+d.slice(4,6)+'/'+d.slice(6):d};
+const H=(p,params)=>{const e=Object.entries(params||{}).filter(([,v])=>v!==''&&v!=null);return '#'+p+(e.length?'?'+new URLSearchParams(e):'')};
+const vlink=n=>n?`<a class="lk" href="${esc(H('vendor',{name:String(n).replace(/\s*\(.*\)$/,'')}))}">${esc(n)}</a>`:'—';
+const ulink=(n,id)=>n?`<a class="lk" href="${esc(H('unit',{unit:id||n}))}">${esc(n)}</a>`:'—';
+const clink=(t,u,j)=>u&&j?`<a class="lk" href="${esc(H('case',{unit:u,job:j}))}">${esc(t)}</a>`:esc(t);
+const stat=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+const tbl=(headers,rows)=>`<div class="tw"><table class="sortable"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${headers.length}" style="color:var(--mute)">沒有資料</td></tr>`}</tbody></table></div>`;
+const bars=(obj,fmt=x=>x)=>{const m=Math.max(1,...Object.values(obj));return `<table class="bars">${Object.entries(obj).map(([k,v])=>`<tr><td style="width:64px">${k}</td><td><div class="bar" style="width:${v/m*100}%"></div></td><td class="n" style="width:56px">${fmt(v)}</td></tr>`).join('')}</table>`};
+const head=(title,meta='')=>`<div class="head"><h2>${title}</h2><div class="meta">${meta}</div></div>`;
+const confTag=c=>`<span class="tag ${c==='高'?'g':c==='中'?'w':''}">${esc(c)}</span>`;
+const mk=s=>({get(k,d){try{return JSON.parse(s.getItem(k))??d}catch{return d}},set(k,v){try{s.setItem(k,JSON.stringify(v))}catch{}}});
+const store=mk(localStorage),sess=mk(sessionStorage);
+
+/* ================= 各頁設定 ================= */
+const PAGES={
+  search:{name:'找標案',req:['q'],
+    api:f=>{if(f.new)return['new',{q:f.q,days:new Date().getDay()===1?3:1,limit:60}];
+      const p={q:f.q,days:f.days,budget_min:f.budget_min,budget_max:f.budget_max,pages:f.pages||3,limit:30,detail:1};
+      const k=f.kind||'open';if(k==='open')p.open=1;else if(k!=='all')p.kind=k;return['search',p]},
+    label:f=>(f.new?'新上網：':'搜尋：')+f.q, render:(d,f,m)=>rSearch(f.new?{...d,shown:d.count,isNew:1}:d,f,m)},
+  case:{name:'單案分析',req:['unit','job'],api:f=>['case',{unit:f.unit,job:f.job}],label:(f,d)=>d?.title||('案號 '+f.job),render:rCase},
+  vendor:{name:'廠商',req:['name'],api:f=>['vendor',{name:f.name,years:f.years||3,limit:f.limit||120}],label:(f,d)=>d?.vendor||f.name,render:rVendor},
+  unit:{name:'機關',req:['unit'],api:f=>['unit',{unit:f.unit,q_f:f.q_f,years:f.years||3}],label:(f,d)=>(d?.unit||f.unit)+(f.q_f?'（'+f.q_f+'）':''),render:rUnit},
+  market:{name:'市場行情',req:['q'],api:f=>['market',{q:f.q,years:f.years||5,sample:f.sample||80}],label:f=>'行情：'+f.q,render:rMarket},
+  retender:{name:'快要再招標',req:['q'],api:f=>['retender',{q:f.q,months:f.months||6,min_rounds:f.min_rounds||3}],label:f=>'再招標：'+f.q,render:rRetender},
+  h2h:{name:'兩家交手',req:['a','b'],api:f=>['h2h',{a:f.a,b:f.b,years:f.years||5}],label:(f,d)=>(d?.A||f.a)+' vs '+(d?.B||f.b),render:rH2H},
+};
+
+/* ================= 查詢：快取、進度、取消 ================= */
+const MEM=new Map();
+const ckey=(cmd,p)=>cmd+'?'+new URLSearchParams(Object.entries(p).filter(([,v])=>v!==''&&v!=null).sort());
+function cacheGet(k){if(MEM.has(k))return MEM.get(k);const s=sess.get('c:'+k,null);if(s)MEM.set(k,s);return s}
+function cachePut(k,v){MEM.set(k,v);sess.set('c:'+k,v)}
+const RUNNING={};
+async function fetchApi(cmd,params,{fresh=false,el,slot}={}){
+  const k=ckey(cmd,params);
+  if(!fresh){const c=cacheGet(k);if(c)return c}
+  if(RUNNING[slot])RUNNING[slot].cancel();
+  const ac=new AbortController(),t0=Date.now();
+  let timer,lastMsg='連線資料來源';const job={cancel(){ac.abort();clearInterval(timer)}};RUNNING[slot]=job;
+  let msgEl,pb,bEl;
+  const show=()=>{if(!msgEl)return;const s=Math.round((Date.now()-t0)/1000);bEl.textContent=`查詢中… ${s} 秒`;
+    const m=lastMsg.match(/(\d+)\/(\d+)/);msgEl.textContent=lastMsg+(s>=8&&!m?' （第一次查比較久，查過的會暫存）':'');pb.style.width=m?(m[1]/m[2]*100)+'%':''};
+  if(el){
+    el.innerHTML=`<div class="loading"><div class="spin"></div><div class="t"><b>查詢中…</b><span class="msg">連線資料來源</span><div class="pbar"><i></i></div></div><button class="ghost" data-cancel>取消</button></div>`;
+    $('[data-cancel]',el).onclick=()=>{job.cancel();el.innerHTML=`<div class="warnbox">已取消查詢。</div>`};
+    msgEl=$('.msg',el);pb=$('.pbar i',el);bEl=$('.t b',el);
+    timer=setInterval(show,1000);
+  }
+  try{const d=await PCC.run(cmd,params,{signal:ac.signal,onProgress:m=>{lastMsg=m;show()}});
+    if(!d.error){d._at=Date.now();cachePut(k,d)}return d}
+  finally{clearInterval(timer);if(RUNNING[slot]===job)delete RUNNING[slot]}
+}
+const ago=t=>{if(!t)return'';const m=Math.round((Date.now()-t)/60000);return m<1?'剛查好':m<60?m+' 分鐘前查的':Math.round(m/60)+' 小時前查的'};
+function errHtml(d){return `<div class="err">${esc(d.error)}</div>`+(d.candidates&&d.candidates.length?`<div class="card"><h2>你是不是要找</h2>${d.candidates.map(c=>`<div style="margin:7px 0"><a class="lk" href="${esc(H('vendor',{name:c.id}))}">${esc(c.name)}</a> <span class="tag">統編 ${esc(c.id)}</span></div>`).join('')}</div>`:'')}
+
+/* ================= 路由、返回鍵、麵包屑 ================= */
+const parseHash=h=>{h=(h||'').replace(/^#/,'');const i=h.indexOf('?');const p=i<0?h:h.slice(0,i);return{p:PAGES[p]?p:'search',f:Object.fromEntries(new URLSearchParams(i<0?'':h.slice(i+1)))}};
+let STACK=sess.get('stack',[]),LABELS=sess.get('labels',{}),IDX=null;
+const curHash=()=>location.hash||'#search';
+function trackNav(h){
+  const st=history.state;
+  if(st&&typeof st.i==='number'){IDX=st.i;STACK[IDX]=h;STACK.length=Math.max(STACK.length,IDX+1)}
+  else{IDX=IDX==null?0:IDX+1;STACK=STACK.slice(0,IDX);STACK[IDX]=h;history.replaceState({i:IDX},'',h)}
+  sess.set('stack',STACK);drawCrumbs();
+}
+function labelOf(h){const{p,f}=parseHash(h);return LABELS[h]||(PAGES[p].req.every(k=>f[k])?PAGES[p].label(f):PAGES[p].name)}
+function drawCrumbs(){
+  $('#back').disabled=!(IDX>0);
+  const path=STACK.slice(0,IDX+1),show=path.slice(-5),off=path.length-show.length;
+  $('#crumbs').innerHTML=path.length<2?'':(off?'… › ':'')+show.map((h,i)=>i===show.length-1?`<b title="${esc(labelOf(h))}">${esc(labelOf(h))}</b>`:`<a href="${esc(h)}" data-go="${off+i}" title="${esc(labelOf(h))}">${esc(labelOf(h))}</a>`).join(' › ');
+}
+$('#crumbs').addEventListener('click',e=>{const a=e.target.closest('a[data-go]');if(!a||e.metaKey||e.ctrlKey)return;e.preventDefault();history.go(+a.dataset.go-IDX)});
+$('#back').onclick=()=>{if(IDX>0)history.back()};
+
+let lastHash=null,scrollT;
+addEventListener('scroll',()=>{clearTimeout(scrollT);scrollT=setTimeout(()=>{const s=sess.get('scroll',{});s[curHash()]=scrollY;sess.set('scroll',s)},150)},{passive:true});
+
+async function route(force){
+  const h=curHash(),{p,f}=parseHash(h);
+  if(h===lastHash&&!force)return;lastHash=h;
+  trackNav(h);
+  $$('nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));
+  $$('.panel').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));
+  const form=$(`form[data-p=${p}]`),out=$(`#p-${p} .out`);
+  drawRecent(p);
+  if(Object.keys(f).length){form.reset();for(const[k,v]of Object.entries(f)){const el=form.elements[k];if(el&&el.tagName)el.value=v}}
+  const missing=PAGES[p].req.find(k=>!f[k]);
+  if(missing){document.title=PAGES[p].name+'｜標案情報';scrollTo(0,0);
+    if(Object.keys(f).length){out.innerHTML='';form.elements[missing]?.focus()}
+    else if(!out.innerHTML)out.innerHTML=emptyState(p);
+    return}
+  await execute(p,f,false);
+}
+addEventListener('hashchange',()=>route());
+
+async function execute(p,f,fresh){
+  const out=$(`#p-${p} .out`),[cmd,params]=PAGES[p].api(f),h=curHash();
+  const cached=!fresh&&cacheGet(ckey(cmd,params));
+  if(!cached)scrollTo(0,0);
+  let d;
+  try{d=await fetchApi(cmd,params,{fresh,el:out,slot:p})}
+  catch(e){if(e.name==='AbortError')return;out.innerHTML=`<div class="err">查詢失敗，請檢查網路後再試一次。（${esc(e.message)}）</div>`;return}
+  if(curHash()!==h)return;
+  if(d.error){out.innerHTML=errHtml(d);return}
+  const lbl=PAGES[p].label(f,d);LABELS[h]=lbl;sess.set('labels',LABELS);drawCrumbs();
+  document.title=lbl+'｜標案情報';addRecent(p,h,lbl);
+  const meta=`<span>${ago(d._at)}</span><button class="ghost" data-fresh title="不用暫存，重新向資料來源查">重新查詢</button>`;
+  out.innerHTML=(d.partial_warning?`<div class="warnbox">⚠ ${esc(d.partial_warning)}</div>`:'')+PAGES[p].render(d,f,meta);
+  enhance(out);
+  $$('[data-fresh]',out).forEach(b=>b.onclick=()=>execute(p,f,true));
+  if(cached){const s=sess.get('scroll',{})[h];if(s!=null)requestAnimationFrame(()=>scrollTo(0,s))}
+}
+
+/* 表單送出 → 改網址，才有返回鍵 */
+$$('form.q').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();
+  const p=form.dataset.p,f={};for(const[k,v]of new FormData(form))if(String(v).trim()!=='')f[k]=String(v).trim();
+  if(p==='search')sess.set('lastQ',f.q||'');
+  const h=H(p,f);if(h===curHash())route(true);else location.hash=h}));
+$('[data-new]').onclick=()=>{const q=$('form[data-p=search]').q.value.trim();if(q){sess.set('lastQ',q);location.hash=H('search',{q,new:1})}};
+
+/* 最近查詢 */
+function addRecent(p,h,l){const r=store.get('recent',[]).filter(x=>x.h!==h);r.unshift({p,h,l});store.set('recent',r.slice(0,50));drawRecent(p)}
+function drawRecent(p){const r=store.get('recent',[]).filter(x=>x.p===p).slice(0,8);
+  $(`#p-${p} .recent`).innerHTML=r.length?'最近：'+r.map(x=>`<a href="${esc(x.h)}" title="${esc(x.l)}">${esc(x.l)}</a>`).join(''):''}
+function emptyState(p){const tips={search:'輸入關鍵字後按「搜尋」，或按「今天新上網」看最新公告。',case:'在「找標案」的結果點案名，就會帶到這裡分析競爭。',vendor:'輸入廠商名稱或統編，看得標率、對手、常投機關。',unit:'輸入機關名稱，看競爭程度、常得標廠商、固定週期案。',market:'輸入一類案子的關鍵字，看歷年件數、決標成數、常得標廠商。',retender:'找出每年固定辦、快要再上網的案子。',h2h:'輸入兩家廠商，看他們在哪些案子正面交手、誰贏。'};
+  return `<div class="empty"><b>${PAGES[p].name}</b>${tips[p]}</div>`}
+
+/* ================= 表格：排序、篩選、下載 CSV ================= */
+function cellVal(td){const t=td.innerText.trim().split('\n')[0].trim();if(t==='—'||t==='')return null;
+  if(/^\d{4}\/\d\d\/\d\d/.test(t))return +t.slice(0,10).replace(/\//g,'');
+  const m=t.match(/^(-?[\d,]+(?:\.\d+)?)\s*(億|萬|%|輪|月|家|件)?$/);
+  if(m){let v=parseFloat(m[1].replace(/,/g,''));if(m[2]==='億')v*=1e8;else if(m[2]==='萬')v*=1e4;return v}
+  return t}
+function enhance(root){
+  $$('table.sortable',root).forEach(tb=>{const body=tb.tBodies[0];if(!body)return;
+    const rows=[...body.rows];if(rows.length<2){tb.classList.remove('sortable');return}
+    $$('th',tb).forEach((th,ci)=>th.onclick=()=>{const asc=!th.classList.contains('asc');$$('th',tb).forEach(x=>x.classList.remove('asc','desc'));th.classList.add(asc?'asc':'desc');
+      [...body.rows].sort((a,b)=>{const x=cellVal(a.cells[ci]),y=cellVal(b.cells[ci]);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
+        const r=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'zh-Hant');return asc?r:-r}).forEach(r=>body.appendChild(r))});
+    if(rows.length>=8){const t=document.createElement('div');t.className='tools';
+      t.innerHTML=`<input type="search" placeholder="在結果中篩選…"><button class="ghost" type="button">下載 CSV</button><span class="cnt">${rows.length} 筆</span>`;
+      tb.parentElement.before(t);const inp=$('input',t),cnt=$('.cnt',t);
+      inp.oninput=()=>{const q=inp.value.trim().toLowerCase();let n=0;rows.forEach(r=>{const ok=!q||r.textContent.toLowerCase().includes(q);r.style.display=ok?'':'none';n+=ok});cnt.textContent=q?`${n} / ${rows.length} 筆`:`${rows.length} 筆`};
+      $('button',t).onclick=()=>{const csv=[...tb.rows].filter(r=>r.style.display!=='none').map(r=>[...r.cells].map(c=>'"'+c.innerText.trim().replace(/\s*\n\s*/g,' / ').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download=(document.title.split('｜')[0]||'標案')+'.csv';a.click()}}
+  })}
+
+/* ================= 各頁畫面 ================= */
+function rSearch(d,f,meta){
+  const rows=d.results.map(r=>`<tr><td class="n">${dte(r.date)}</td><td>${clink(r.title,r.unit_id,r.job_number)}<br><span class="tag">${esc(r.type)}</span> ${r.failed_times?`<span class="tag w">流標 ${r.failed_times} 次</span>`:''}</td><td>${ulink(r.unit_name,r.unit_id)}</td><td class="n">${money(r.budget)}</td><td>${r.deadline?esc(r.deadline):'—'}</td><td>${r.winners?r.winners.map(vlink).join('<br>')+(r.bidders_n?`<br><span class="tag">${r.bidders_n} 家投標</span>`:''):esc(r.status||'')}</td></tr>`);
+  return `<div class="card">${head(`${d.isNew?'新上網':'找到'} ${d.shown} 件${d.matched_cases_in_scanned_pages!=null&&!d.isNew?` <span class="tag">掃描範圍內符合 ${d.matched_cases_in_scanned_pages} 件</span>`:''}`,meta)}${tbl(['公告日','案名','機關','預算','截止','狀態／得標'],rows)}</div>`;
+}
+function rCase(c,f,meta){
+  const t=c.tender_info||{},aw=c.award,h=c.history||{},s=h.summary;
+  let html=`<div class="card">${head(esc(c.title),meta)}
+  <div class="stats">${stat(money(c.budget),'預算')}${stat(esc(c.status||'—'),'狀態')}${stat(esc(c.deadline||'—'),'截止投標')}${stat(c.failed_times||0,'流標次數')}</div>
+  <div class="cols" style="margin:14px 0 0"><div class="kv">
+   <div>機關</div><div>${ulink(c.unit_name,c.unit_id)}</div><div>案號</div><div>${esc(c.job_number)}</div>
+   <div>招標方式</div><div>${esc(t['招標方式']||'—')}</div><div>決標方式</div><div>${esc(t['決標方式']||'—')}</div>
+   <div>訂有底價</div><div>${esc(t['訂有底價']||'—')}</div><div>標的分類</div><div>${esc(c.category||'—')}</div>
+  </div><div class="kv">
+   <div>履約地點</div><div>${esc(c.location||'—')}</div><div>開標時間</div><div>${esc(t['開標時間']||'—')}</div>
+   <div>電子投標</div><div>${esc(t['電子投標']||'—')}</div><div>押標金</div><div>${esc(t['押標金']||'—')}</div>
+   <div>收件地點</div><div>${esc(t['收受投標文件地點']||'—')}</div><div>原始公告</div><div><a class="lk" href="${esc(c.view_url)}" target="_blank" rel="noopener">開啟完整公告 ↗</a></div>
+  </div></div>
+  ${t['廠商資格']?`<h3>廠商資格</h3><div style="font-size:13.5px">${esc(t['廠商資格'])}</div>`:''}</div>`;
+  if(aw){html+=`<div class="card"><h2>開標結果</h2><div class="stats">${stat(money(aw['總決標金額']),'決標金額')}${stat(money(aw['底價']),'底價')}${stat(pc(aw.award_ratio),'決標／預算')}${stat(pc(aw.reserve_ratio),'底價／預算')}${stat(aw.bidders_n??'—','投標家數')}</div>
+   ${tbl(['廠商','所在地','標價','標價／預算','結果'],aw.bidders.map(b=>`<tr><td>${vlink(b.name)}</td><td>${esc(b.city||'')}</td><td class="n">${money(b.bid)}</td><td class="n">${c.budget&&b.bid?pc(b.bid/c.budget):'—'}</td><td>${b.won?'<span class="tag g">得標</span>':`<span class="tag r">未得標</span> <span style="font-size:12px;color:var(--mute)">${esc(b.lose_reason||'')}</span>`}</td></tr>`))}</div>`}
+  html+=`<div class="card"><h2>歷年同名案</h2>`;
+  if(s){html+=`<div class="stats">${stat(s.rounds+' 輪','找到的歷年案')}${stat(esc(s.latest_winner||'—'),'上一輪得標')}${stat((s.latest_winner_streak??0)+' 輪','連續得標')}${stat(s.avg_bidders??'—','平均投標家數')}${stat(s.sole_bid_rounds??'—','只有一家投')}${stat(pc(s.median_award_ratio),'決標成數中位數')}</div>`}
+  html+=tbl(['年度','案名','預算','底價','決標','成數','家數','得標','其他投標'],(h.rounds||[]).map(r=>`<tr><td class="n">${r.year}</td><td>${clink(r.title,c.unit_id,r.job_number)}</td><td class="n">${money(r.budget)}</td><td class="n">${money(r.reserve)}</td><td class="n">${money(r.award)}</td><td class="n">${pc(r.award_ratio)}</td><td class="n">${r.bidders_n??'—'}</td><td>${(r.winners||[]).map(vlink).join('<br>')||esc(r.status||'')}</td><td style="font-size:13px">${(r.bidders||[]).filter(b=>!b.won).map(b=>`${vlink(b.name)} ${money(b.bid)}`).join('<br>')}</td></tr>`));
+  html+=`${h.note?`<p class="note">${esc(h.note)}</p>`:''}</div>
+  <div class="card"><h2>進一步分析</h2><form id="caseMore" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end" onsubmit="return false">
+   <label>同類案關鍵字<input class="wide" name="q" value="${esc(sess.get('lastQ',''))}" placeholder="例：宣傳影片 OR 形象影片"></label>
+   <label>地區（出價分析用，選填）<input name="region" placeholder="新竹"></label>
+   <button class="sub" type="button" data-more="bidders">推估可能投標廠商</button><button class="sub" type="button" data-more="price">出價分析</button></form><div id="moreOut" style="margin-top:14px"></div></div>`;
+  setTimeout(()=>{const fm=$('#caseMore');if(!fm)return;fm.onclick=async e=>{const m=e.target.dataset.more;if(!m)return;const x=Object.fromEntries(new FormData(fm));
+    const out=$('#moreOut');let d;try{d=await fetchApi(m,{unit:c.unit_id,job:c.job_number,q_f:x.q,region:m==='price'?x.region:''},{el:out,slot:'more'})}catch(err){if(err.name!=='AbortError')out.innerHTML=`<div class="err">${esc(err.message)}</div>`;return}
+    out.innerHTML=d.error?errHtml(d):(d.partial_warning?`<div class="warnbox">⚠ ${esc(d.partial_warning)}</div>`:'')+(m==='bidders'?rBidders(d):rPrice(d));enhance(out)}},0);
+  return html;
+}
+function rBidders(d){return `<p class="note" style="margin-top:0">${esc(d.basis)}。${esc(d.note)}</p>`+tbl(['廠商','所在地','同名案投標','同名案得標','同類案投標','同類案得標','樣本勝率','標價／預算中位數'],d.likely_bidders.map(b=>`<tr><td>${vlink(b.name)}</td><td>${esc(b.city||'')}</td><td class="n">${b.history_bids}</td><td class="n">${b.history_wins}</td><td class="n">${b.peer_bids}</td><td class="n">${b.peer_wins}</td><td class="n">${pc(b.win_rate_in_sample)}</td><td class="n">${pc(b.median_bid_ratio)}</td></tr>`))}
+function rPrice(d){
+  const bands=d.price_bands?Object.entries(d.price_bands).map(([k,v])=>stat(typeof v==='object'?money(v.amount)+`<span style="font-size:12px;font-weight:400"> (${pc(v.ratio)})</span>`:pc(v),k)).join(''):'';
+  return `<div class="stats">${bands}</div><h3>依投標家數分層：決標金額占預算</h3>`+tbl(['投標家數','件數','25%','中位數','75%'],Object.entries(d.award_ratio_by_bidders||{}).map(([k,v])=>`<tr><td>${k}</td><td class="n">${v.n}</td><td class="n">${pc(v.p25)}</td><td class="n">${pc(v.median)}</td><td class="n">${pc(v.p75)}</td></tr>`))+
+  (d.reserve_ratio?`<h3>底價占預算（${d.reserve_ratio.n} 件）</h3><div class="stats">${stat(pc(d.reserve_ratio.p25),'25%')}${stat(pc(d.reserve_ratio.median),'中位數')}${stat(pc(d.reserve_ratio.p75),'75%')}</div>`:'')+
+  `<p class="note">樣本：同名案 ${d.sample?.history_rounds??0} 輪、同類案 ${d.sample?.peer_cases??0} 件。決標方式：${esc(d['決標方式']||'—')}。${esc(d.note||'')}</p>`}
+function rVendor(d,f,meta){
+  const yrs=Object.entries(d.by_year).map(([y,v])=>`<tr><td class="n">${y}</td><td class="n">${v.bids}</td><td class="n">${v.wins}</td><td class="n">${v.bids?pc(v.wins/v.bids):'—'}</td><td class="n">${money(v.won_amount)}</td></tr>`);
+  const lst=(a,fn=vlink)=>tbl(['名稱','次數'],a.map(([n,c])=>`<tr><td>${fn(n)}</td><td class="n">${c}</td></tr>`));
+  return `<div class="card">${head(`${esc(d.vendor)} <span class="tag">統編 ${esc(d.id)}</span>`,meta)}
+  <div class="stats">${stat(d.bids,'投標件數（'+esc(d.period)+'）')}${stat(d.wins,'得標件數')}${stat(pc(d.win_rate),'得標率')}${stat(money(d.won_amount),'得標總金額')}${stat(pc(d.median_award_ratio_when_won),'得標時決標成數')}</div>
+  ${d.note?`<p class="note">${esc(d.note)}</p>`:''}${d.candidates&&d.candidates.length>1?`<p class="note">名稱相近的還有：${d.candidates.slice(1).map(c=>`<a class="lk" href="${esc(H('vendor',{name:c.id}))}">${esc(c.name)}</a>`).join('、')}</p>`:''}
+  <h3>逐年</h3>${tbl(['年','投標','得標','得標率','得標金額'],yrs)}
+  <p class="note"><a class="lk" href="${esc(H('h2h',{a:d.vendor}))}">→ 跟其他廠商比較交手紀錄</a></p></div>
+  <div class="cols"><div class="card"><h2>最常遇到的對手</h2>${lst(d.rivals_most_met)}</div><div class="card"><h2>輸給誰</h2>${lst(d.lost_to)}</div><div class="card"><h2>贏過誰</h2>${lst(d.beat)}</div><div class="card"><h2>常投的機關</h2>${lst(d.top_units,n=>ulink(n))}</div></div>
+  <div class="card"><h2>最近案件</h2>${tbl(['日期','案名','機關','預算','本家標價','結果'],d.recent.map(r=>`<tr><td class="n">${dte(r.date)}</td><td>${clink(r.title,r.unit_id,r.job_number)}</td><td>${ulink(r.unit,r.unit_id)}</td><td class="n">${money(r.budget)}</td><td class="n">${money(r.my_bid)}</td><td>${r.won?'<span class="tag g">得標</span>':`<span class="tag r">輸</span> 給 ${(r.winners||[]).map(vlink).join('、')||'—'}`} <span class="tag">${r.bidders_n} 家</span></td></tr>`))}</div>`}
+function rUnit(d,f,meta){
+  const months={};for(let m=1;m<=12;m++)months[m+'月']=(d.tender_month_distribution||{})[m]||0;
+  return `<div class="card">${head(`${esc(d.unit)} <span class="tag">${esc(d.unit_id)}</span>${d.filter?` <span class="tag">篩選：${esc(d.filter)}</span>`:''}`,meta)}
+  <div class="stats">${stat(d.cases,'案件數（'+esc(d.period)+'）')}${stat(d.avg_bidders??'—','平均投標家數')}${stat(pc(d.sole_bid_rate),'只有一家投')}${stat(pc(d.fail_rate),'流標率')}${stat(pc(d.top5_share_of_wins),'前五大廠商拿走')}${stat(pc(d.median_award_ratio),'決標成數中位數')}${stat(pc(d.median_reserve_ratio),'底價成數中位數')}</div></div>
+  <div class="cols"><div class="card"><h2>常得標廠商</h2>${tbl(['廠商','得標','金額'],d.top_vendors_by_wins.map(v=>`<tr><td>${vlink(v.name)}</td><td class="n">${v.wins}</td><td class="n">${money(v.amount)}</td></tr>`))}<p class="note">依最近 ${d.analyzed_awards} 件決標案</p></div>
+  <div class="card"><h2>發案月份</h2>${bars(months)}</div></div>
+  <div class="card"><h2>固定週期案（推估下次招標）</h2>${rRecur(d.recurring_cases)}<p class="note">${esc(d.note||'')}</p></div>`}
+function rRecur(rows){return tbl(['案名','機關','辦過','常見月份','推估下次','信心','上一輪得標','上次決標','平均家數'],(rows||[]).map(g=>`<tr><td>${clink(g.title,g.unit_id,g.latest_job_number)}</td><td>${ulink(g.unit_name,g.unit_id)}</td><td class="n">${g.rounds} 輪</td><td class="n">${g.usual_tender_month} 月</td><td>${g.next_estimate==='已上網'?'<span class="tag g">已上網</span>':esc(g.next_estimate)}</td><td>${confTag(g.confidence)}</td><td>${(g.last_winner||[]).map(vlink).join('<br>')||'—'}</td><td class="n">${money(g.last_award)}</td><td class="n">${g.avg_bidders??'—'}</td></tr>`))}
+function rRetender(d,f,meta){return `<div class="card">${head(`未來 ${d.horizon_months} 個月內可能再招標：${d.count} 件`,meta)}${rRecur(d.results)}<p class="note">${esc(d.note||'')}</p></div>`}
+function rMarket(d,f,meta){
+  const ys=Object.entries(d.years);const cnt={};ys.forEach(([y,v])=>cnt[y]=v.cases);
+  const y0=Object.keys(d.ytd_awards||{});
+  return `<div class="card">${head(esc(d.query),meta)}<div class="stats">${y0.map(y=>stat(d.ytd_awards[y],y+' 年同期決標件數')).join('')}${d.award_amount?stat(money(d.award_amount.median),'決標金額中位數')+stat(money(d.award_amount.p25)+'～'+money(d.award_amount.p75),'決標金額 25～75%'):''}</div>
+  <div class="cols" style="margin:10px 0 0"><div>${tbl(['年','案件','決標','流標','平均家數','獨家比例'],ys.map(([y,v])=>`<tr><td class="n">${y}</td><td class="n">${v.cases}</td><td class="n">${v.awarded}</td><td class="n">${v.failed}</td><td class="n">${v.avg_bidders??'—'}</td><td class="n">${pc(v.sole_bid_rate)}</td></tr>`))}</div><div><h3 style="margin-top:0">歷年案件數</h3>${bars(cnt)}</div></div></div>
+  <div class="cols"><div class="card"><h2>決標金額占預算（依投標家數）</h2>${tbl(['家數','件數','25%','中位數','75%'],Object.entries(d.award_ratio_by_bidders||{}).map(([k,v])=>`<tr><td>${k}</td><td class="n">${v.n}</td><td class="n">${pc(v.p25)}</td><td class="n">${pc(v.median)}</td><td class="n">${pc(v.p75)}</td></tr>`))}</div>
+  <div class="card"><h2>常得標廠商</h2>${tbl(['廠商','得標'],(d.top_winners_in_sample||[]).map(([n,c])=>`<tr><td>${vlink(n)}</td><td class="n">${c}</td></tr>`))}</div></div><p class="note">${esc(d.note||'')}</p>`}
+function rH2H(d,f,meta){return `<div class="card">${head(`${vlink(d.A)} vs ${vlink(d.B)} <span class="tag">${esc(d.period)}</span>`,meta)}<div class="stats">${stat(d.met,'同場競標')}${stat(d.A_won,'A 得標')}${stat(d.B_won,'B 得標')}${stat(d.neither,'都沒得標')}</div>
+ ${d.met?tbl(['日期','案名','機關','預算','A 標價','B 標價','結果'],d.cases.map(r=>`<tr><td class="n">${dte(r.date)}</td><td>${clink(r.title,r.unit_id,r.job_number)}</td><td>${ulink(r.unit,r.unit_id)}</td><td class="n">${money(r.budget)}</td><td class="n">${money(r.A_bid)}</td><td class="n">${money(r.B_bid)}</td><td>${r.result==='A'?'<span class="tag g">A 贏</span>':r.result==='B'?'<span class="tag r">B 贏</span>':'由 '+(r.winners||[]).map(vlink).join('、')+' 得標'}</td></tr>`)):'<p class="note">這段期間兩家沒有在同一案碰過面，可以把年數調大再查。</p>'}</div>`}
+
+/* ================= 鍵盤 ================= */
+addEventListener('keydown',e=>{
+  const typing=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if(e.key==='/'&&!typing){const i=$('.panel.on form.q input');if(i){e.preventDefault();i.focus();i.select()}}
+  if(e.key==='Escape')$$('[data-cancel]').forEach(b=>b.click());
+  if((e.metaKey||e.ctrlKey)&&e.key==='['&&!typing){e.preventDefault();$('#back').click()}
+});
+
+$('#clearCache').onclick=async()=>{await PCC.clearCache();sessionStorage.clear();MEM.clear();alert('暫存已清除')};
+const drawTok=()=>{$('#tokState').textContent=PCC.getToken()?'（已設定金鑰）':'（訪客身分）'};drawTok();
+$('#setToken').onclick=()=>{const t=prompt('貼上歐噴資料庫（data.openfun.tw）的 API 金鑰。只會存在這台裝置的瀏覽器裡。\n留空按確定＝清除金鑰、改用訪客身分。',PCC.getToken());if(t===null)return;PCC.setToken(t);drawTok()};
+/* 啟動 */
+if(!location.hash)history.replaceState(history.state,'','#search');
+route();
+</script>
+</body>
+</html>

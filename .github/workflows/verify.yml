@@ -1,0 +1,19 @@
+name: 對照測試（Python 原版 vs 網頁版）
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "只測這幾項（空白分隔，留空＝全部）"
+        default: ""
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/compare.mjs ${{ inputs.only }}
