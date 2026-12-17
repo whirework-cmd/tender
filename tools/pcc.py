@@ -987,7 +987,7 @@ def recurring_groups(recs, min_rounds=3):
         if len(years) < min_rounds or not core:
             continue
         tmonths = Counter()
-        for y in years:
+        for y in sorted(years, reverse=True):  # 月份平手時，以最近幾年的為準（Counter 依插入順序）
             ty = [r for r in rs if str(r["date"])[:4] == y and kind_of(r["brief"].get("type")) == "tender"]
             if ty:
                 tmonths[min(int(str(r["date"])[4:6]) for r in ty)] += 1

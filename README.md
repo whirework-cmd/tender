@@ -7,4 +7,4 @@
 - 查過的資料暫存在瀏覽器（IndexedDB），頁面最下方可清除。
 - 訪客查詢有次數限制；可到 [data.openfun.tw](https://data.openfun.tw) 免費申請帳號，在頁面最下方「API 金鑰」貼上（只存在自己的瀏覽器）。
 
-檔案：`index.html`（介面）、`pcc.js`（分析程式，移植自 `tools/pcc.py`）、`tools/compare.mjs`（兩版逐欄對照測試，Actions →「對照測試」手動執行）。
+檔案：`index.html`（介面）、`pcc.js`（分析程式，移植自 `tools/pcc.py`，2026-12 逐欄對照 9 種查詢結果一致）。

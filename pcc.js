@@ -168,7 +168,7 @@
     if (!ors.length) return true;
     return ors.some(p => p.split(/\s+/).filter(Boolean).every(w => title.includes(w)));
   }
-  const round = (x, n) => { const f = 10 ** n; return Math.round(x * f) / f; };
+  const round = (x, n) => parseFloat(x.toFixed(n));  // 與 Python round() 一樣依精確值進位
   function pct(vals, p) {
     vals = vals.filter(v => v != null).sort((x, y) => x - y);
     if (!vals.length) return null;
@@ -812,7 +812,7 @@
         const years = new Set(rs.map(r => String(r.date).slice(0, 4)));
         if (years.size < minRounds || !core) continue;
         const tmonths = new Counter();
-        for (const y of years) {
+        for (const y of [...years].sort().reverse()) {  // 月份平手時，以最近幾年的為準
           const ty = rs.filter(r => String(r.date).slice(0, 4) === y && kindOf(r.brief.type) === 'tender');
           if (ty.length) tmonths.add(Math.min(...ty.map(r => +String(r.date).slice(4, 6))));
         }
