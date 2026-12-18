@@ -35,8 +35,8 @@
       } catch (e) { res(null); }
     });
   }
-  async function cacheWrite(url, data) {
-    const v = {t: Date.now(), data};
+  async function cacheWrite(url, data, perm = false) {
+    const v = {t: Date.now(), data, perm};
     MEM.set(url, v);
     if (MEM.size > 3000) MEM.delete(MEM.keys().next().value);
     const d = await db();
@@ -50,7 +50,8 @@
   }
 
   /* ------------------------------------------------ 節流（整頁共用） */
-  const MIN_INTERVAL = 500, MAX_INTERVAL = 6000;
+  const MIN_INTERVAL = 1500, MAX_INTERVAL = 6000;   // 一次一筆、每筆至少間隔 1.5 秒
+  const WORKERS = 1;
   let lastT = 0, interval = MIN_INTERVAL, chain = Promise.resolve();
   const sleep = (ms, signal) => new Promise((res, rej) => {
     const t = setTimeout(res, ms);
@@ -70,6 +71,19 @@
     interval = limited ? Math.min(MAX_INTERVAL, Math.max(interval * 2, 1500)) : Math.max(MIN_INTERVAL, interval * 0.95);
   };
   const INFLIGHT = new Map();
+
+  /* 被資料來源限流：立刻停，整頁冷卻一段時間不送任何查詢（重試只會讓限制越拉越長） */
+  const CD_KEY = 'pcc_cooldown';
+  const cdGet = () => { try { return JSON.parse(localStorage.getItem(CD_KEY)) || {}; } catch (e) { return {}; } };
+  function cooldownLeft() { const c = cdGet(); return Math.max(0, (c.until || 0) - Date.now()); }
+  function startCooldown() {
+    const c = cdGet(), now = Date.now();
+    // 30 分鐘內又被擋：冷卻加倍（5 → 10 → 20 → 最多 30 分鐘）
+    const mins = c.at && now - c.at < 30 * 60000 ? Math.min(30, (c.mins || 5) * 2) : 5;
+    try { localStorage.setItem(CD_KEY, JSON.stringify({until: now + mins * 60000, at: now, mins})); } catch (e) {}
+    return mins;
+  }
+  const cdErr = ms => Object.assign(new Error(`資料來源暫時限制查詢次數，為了不讓限制越拉越長，網頁先暫停查詢。請 ${Math.ceil(ms / 60000)} 分鐘後再查（查過的資料都已暫存，再查會從中斷的地方接著跑）。`), {fatal: true, cooldown: true});
   /* 選填：歐噴資料庫的 API 金鑰，只存在這台裝置的瀏覽器裡 */
   const TOKEN_KEY = 'pcc_token';
   const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
@@ -213,65 +227,60 @@
     const progress = m => { try { opts.onProgress && opts.onProgress(m); } catch (e) {} };
     const TODAY = today();
 
-    async function get(path, params, ttl = 3600) {
+    async function get(path, params, ttl = 3600, permIf = null) {
       let url = `${API}/${path}`;
       if (params) url += '?' + qs(params);
       if (ttl !== 0) {
         const c = await cacheRead(url);
-        if (c && (ttl == null || Date.now() - c.t < ttl * 1000)) return c.data;
+        if (c && (ttl == null || c.perm || Date.now() - c.t < ttl * 1000)) return c.data;
       }
       if (signal && signal.aborted) throw abortErr();
+      if (cooldownLeft()) throw cdErr(cooldownLeft());
       if (INFLIGHT.has(url)) return INFLIGHT.get(url);
       const p = (async () => {
         if (PAGE_LABEL[path]) {
           const pg = (params || {}).page;
           progress(PAGE_LABEL[path] + (pg ? `（第 ${pg} 頁）` : '') + '…');
         }
-        let last = null, limited = false;
-        for (let i = 0; i < 6; i++) {
+        let last = null, netFails = 0;
+        for (let i = 0; i < 4; i++) {
+          if (cooldownLeft()) throw cdErr(cooldownLeft());
           await throttle(signal);
           try {
             const tok = getToken();
             const r = await fetch(url, tok ? {signal, headers: {Authorization: 'Bearer ' + tok}} : {signal});
             if ((r.status === 401 || r.status === 403) && tok)
               throw Object.assign(new Error('API 金鑰無效或過期，請到頁面最下方重新設定，或清除金鑰改用訪客身分。'), {fatal: true});
-            if (r.status === 429) {
-              limited = true;
-              rateFeedback(true);
-              const wait = Math.min(90, 5 * 2 ** i);
-              progress(`資料來源要求放慢，等 ${wait} 秒後繼續…`);
-              await sleep(wait * 1000, signal);
-              continue;
-            }
+            if (r.status === 429) { startCooldown(); throw cdErr(cooldownLeft()); }
             if (!r.ok) throw new Error('HTTP ' + r.status);
             const data = await r.json();
-            await cacheWrite(url, data);
+            await cacheWrite(url, data, !!(permIf && permIf(data)));
             rateFeedback(false);
             return data;
           } catch (e) {
             if (e.name === 'AbortError' || e.fatal) throw e;
             last = e;
-            // 被限流時資料來源的 429 回應沒有 CORS 標頭，瀏覽器只會看到 TypeError（Failed to fetch）
+            // 被限流時 429 回應沒有 CORS 標頭，瀏覽器只看到 TypeError（Failed to fetch）
             if (e instanceof TypeError) {
-              limited = true;
+              if (typeof navigator !== 'undefined' && navigator.onLine === false)
+                throw Object.assign(new Error('網路沒有連線，請連上網路後再查。'), {fatal: true});
+              if (++netFails >= 2) { startCooldown(); throw cdErr(cooldownLeft()); }
               rateFeedback(true);
-              const wait = Math.min(60, 4 * 2 ** i);
-              progress(`資料來源忙碌或要求放慢，等 ${wait} 秒後重試…`);
-              await sleep(wait * 1000, signal);
+              progress('連線失敗，3 秒後再試一次…');
+              await sleep(3000, signal);
             } else {
-              limited = false;
               await sleep(2000 * (i + 1), signal);
             }
           }
         }
-        if (limited) throw new Error('資料來源暫時限制查詢次數，或網路連不上。請等 1～2 分鐘再查，或把掃描頁數調小。');
         throw new Error(`API 失敗：${url}：${last && last.message}`);
       })();
       INFLIGHT.set(url, p);
       try { return await p; } finally { INFLIGHT.delete(url); }
     }
 
-    async function pmap(fn, items, workers = 3, label = '分析案件') {
+    async function pmap(fn, items, workers = WORKERS, label = '分析案件') {
+      workers = Math.min(workers, WORKERS);
       items = [...items];
       const n = items.length, out = new Array(n);
       let next = 0, done = 0;
@@ -295,7 +304,7 @@
         let d;
         try { d = await get('searchbytitle', {query, page}, 3600); }
         catch (e) {
-          if (e.name === 'AbortError' || page === 1) throw e;
+          if (e.name === 'AbortError' || e.fatal || page === 1) throw e;
           partial.push(`「${query}」只掃到第 ${page - 1} 頁（資料來源限流）`);
           break;
         }
@@ -420,8 +429,12 @@
       return c;
     }
     async function getCase(unitId, job) {
-      try { return parseCase(await get('tender', {unit_id: unitId, job_number: job}, 3 * 3600), unitId, job); }
-      catch (e) { if (e.name === 'AbortError') throw e; return {unit_id: unitId, job_number: job, error: e.message}; }
+      // 已決標、無法決標的案子內容不會再變 → 永久暫存
+      const final = d => { const rs = d.records || []; if (!rs.length) return false;
+        const last = rs.reduce((m, r) => (r.date > m.date || (r.date === m.date && String(r.filename || '') > String(m.filename || '')) ? r : m), rs[0]);
+        const k = kindOf((last.brief || {}).type); return k === 'award' || k === 'failed'; };
+      try { return parseCase(await get('tender', {unit_id: unitId, job_number: job}, 3 * 3600, final), unitId, job); }
+      catch (e) { if (e.name === 'AbortError' || e.fatal) throw e; return {unit_id: unitId, job_number: job, error: e.message}; }
     }
     async function caseHistory(c, maxRounds = 8) {
       const core = coreTitle(c.title);
@@ -430,7 +443,7 @@
       if ([...core].length > 12) qsl.push(core.slice(0, 12));
       let recs = [];
       for (const q of qsl) {
-        try { recs = await searchRaw(q, 3); } catch (e) { if (e.name === 'AbortError') throw e; recs = []; }
+        try { recs = await searchRaw(q, 3); } catch (e) { if (e.name === 'AbortError' || e.fatal) throw e; recs = []; }
         recs = recs.filter(r => r.unit_id === c.unit_id && sameTitle(r.brief.title, c.title));
         if (recs.length) break;
       }
@@ -512,7 +525,7 @@
         let d;
         try { d = await get('listbydate', {date: ymdStr(day)}, i < 2 ? 3600 : null); }
         catch (e) {
-          if (e.name === 'AbortError') throw e;
+          if (e.name === 'AbortError' || e.fatal) throw e;
           partial.push(`${iso(day).slice(5).replace('-', '/')} 的公告沒抓到（${e.message.slice(0, 60)}）`);
           continue;
         }
@@ -555,7 +568,7 @@
           let d;
           try { d = await get('searchbytitle', {query: term, page}, 3600); }
           catch (e) {
-            if (e.name === 'AbortError') throw e;
+            if (e.name === 'AbortError' || e.fatal) throw e;
             partial.push(`同類案「${term}」只掃到第 ${page - 1} 頁（資料來源限流）`);
             break;
           }
@@ -567,7 +580,7 @@
         }
         return got;
       }
-      const recs = (await pmap(scan, ors.length ? ors : [q], 4, '掃描關鍵字')).flat();
+      const recs = (await pmap(scan, ors.length ? ors : [q], 1, '掃描關鍵字')).flat();
       const awards = latestPerCase(recs).slice(0, sample);
       let cases = (await pmap(r => getCase(r.unit_id, r.job_number), awards)).filter(c => c && !c.error && c.award);
       if (region) cases = cases.filter(c => (c.location || '').includes(region) || (c.unit_name || '').includes(region));
@@ -684,7 +697,7 @@
         let d;
         try { d = await get('searchbycompanyid', {query: vid, page}, 6 * 3600); }
         catch (e) {
-          if (e.name === 'AbortError' || page === 1) throw e;
+          if (e.name === 'AbortError' || e.fatal || page === 1) throw e;
           partial.push(`只掃到第 ${page - 1} 頁（資料來源限流）`);
           break;
         }
@@ -864,7 +877,7 @@
         let d;
         try { d = await get('listbyunit', {unit_id: uid, page}, 6 * 3600); }
         catch (e) {
-          if (e.name === 'AbortError' || page === 1) throw e;
+          if (e.name === 'AbortError' || e.fatal || page === 1) throw e;
           partial.push(`只掃到第 ${page - 1} 頁（資料來源限流）`);
           break;
         }
@@ -963,9 +976,9 @@
         const units = await loadUnits(), q = a.name.replace(/臺/g, '台');
         res.units = Object.entries(units).filter(([, v]) => v.replace(/臺/g, '台').includes(q))
           .map(([k, v]) => ({unit_id: k, name: v})).sort((x, y) => x.name.length - y.name.length).slice(0, 15);
-      } catch (e) { if (e.name === 'AbortError') throw e; res.units_error = e.message; }
+      } catch (e) { if (e.name === 'AbortError' || e.fatal) throw e; res.units_error = e.message; }
       try { res.vendors = (await resolveVendor(a.name))[1]; }
-      catch (e) { if (e.name === 'AbortError') throw e; res.vendors_error = e.message; }
+      catch (e) { if (e.name === 'AbortError' || e.fatal) throw e; res.vendors_error = e.message; }
       return res;
     }
 
@@ -976,10 +989,10 @@
 
   /* 參數預設值（與 pcc.py argparse 相同） */
   const DEFAULTS = {
-    search: {pages: 3, limit: 15}, new: {q: '', days: 1, limit: 40}, case: {}, bidders: {sample: 60, limit: 10},
-    price: {years: 3, sample: 80}, vendor: {years: 3, limit: 120, show: 15}, h2h: {years: 5},
-    unit: {years: 3, pages: 5, limit: 60}, market: {years: 5, pages: 12, sample: 80},
-    retender: {months: 6, min_rounds: 3, pages: 12, limit: 20}, find: {},
+    search: {pages: 3, limit: 15}, new: {q: '', days: 1, limit: 40}, case: {}, bidders: {sample: 40, limit: 10},
+    price: {years: 3, sample: 40}, vendor: {years: 3, limit: 80, show: 15}, h2h: {years: 5},
+    unit: {years: 3, pages: 5, limit: 40}, market: {years: 5, pages: 6, sample: 40},
+    retender: {months: 6, min_rounds: 3, pages: 6, limit: 20}, find: {},
   };
   const INTS = new Set(['days', 'year', 'budget_min', 'budget_max', 'pages', 'limit', 'sample', 'years', 'show', 'months', 'min_rounds']);
   const BOOLS = new Set(['open', 'detail', 'no_history']);
@@ -1002,5 +1015,5 @@
     return out;
   }
 
-  global.PCC = {run, clearCache, getToken, setToken, _test: {coreTitle, seqRatio, sameTitle, splitTerms, titleMatch, pct, money, rocToIso, kindOf}};
+  global.PCC = {run, clearCache, getToken, setToken, cooldownLeft, _test: {coreTitle, seqRatio, sameTitle, splitTerms, titleMatch, pct, money, rocToIso, kindOf}};
 })(typeof window !== 'undefined' ? window : globalThis);

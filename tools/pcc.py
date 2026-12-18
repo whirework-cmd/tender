@@ -53,6 +53,41 @@ _PAGE_LABEL = {"searchbytitle": "搜尋公告", "searchbycompanyid": "讀取廠�
                "listbyunit": "讀取機關案件", "listbydate": "讀取每日公告", "unit": "讀取機關清單"}
 
 
+class CooldownError(RuntimeError):
+    """資料來源限流中：整個查詢直接停，不要記成「部分結果」"""
+
+
+COOLDOWN = os.path.join(CACHE, ".cooldown")
+
+
+def cooldown_left():
+    try:
+        until = float(open(COOLDOWN).read().split()[0])
+    except Exception:  # noqa
+        return 0
+    return max(0, until - time.time())
+
+
+def start_cooldown():
+    """被 429 就停：5 分鐘；30 分鐘內又被擋就加倍（最多 30 分鐘）。重試只會讓限制越拉越長。"""
+    now = time.time()
+    try:
+        _, at, mins = (float(x) for x in open(COOLDOWN).read().split())
+        mins = min(30, mins * 2) if now - at < 1800 else 5
+    except Exception:  # noqa
+        mins = 5
+    os.makedirs(CACHE, exist_ok=True)
+    with open(COOLDOWN, "w") as f:
+        f.write(f"{now + mins * 60} {now} {mins}")
+    return mins
+
+
+def cooldown_error():
+    m = max(1, int(cooldown_left() // 60 + 1))
+    return CooldownError(f"資料來源暫時限制查詢次數，為了不讓限制越拉越長，先暫停查詢。請 {m} 分鐘後再查"
+                         "（查過的資料都已暫存，再查會從中斷的地方接著跑）。")
+
+
 def progress(msg):
     """給網頁看的進度（寫到 stderr，以 @@P 開頭）"""
     with _PLOCK:
@@ -60,24 +95,28 @@ def progress(msg):
         sys.stderr.flush()
 
 
-def get(path, params=None, ttl=3600):
-    """GET JSON。ttl 秒；None = 永久快取；0 = 不用快取。"""
+def get(path, params=None, ttl=3600, perm_if=None):
+    """GET JSON。ttl 秒；None = 永久快取；0 = 不用快取。perm_if(data) 為真就永久快取（例：已決標的案子）。"""
     url = f"{API}/{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
     cp = _cache_path(url)
     if ttl != 0 and os.path.exists(cp):
-        if ttl is None or time.time() - os.path.getmtime(cp) < ttl:
+        if ttl is None or os.path.exists(cp + ".perm") or time.time() - os.path.getmtime(cp) < ttl:
             try:
                 with open(cp, encoding="utf-8") as f:
                     return json.load(f)
             except Exception:
                 pass
+    if cooldown_left():
+        raise cooldown_error()
     last = None
     if path in _PAGE_LABEL:
         pg = (params or {}).get("page")
         progress(_PAGE_LABEL[path] + (f"（第 {pg} 頁）" if pg else "") + "…")
-    for i in range(6):
+    for i in range(4):
+        if cooldown_left():
+            raise cooldown_error()
         throttle()
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -86,27 +125,23 @@ def get(path, params=None, ttl=3600):
             os.makedirs(CACHE, exist_ok=True)
             with open(cp, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
+            if perm_if and perm_if(data):
+                open(cp + ".perm", "w").close()
             rate_feedback(False)
             return data
         except urllib.error.HTTPError as e:
             last = e
             if e.code == 429:
-                rate_feedback(True)
-                ra = e.headers.get("Retry-After")
-                wait = int(ra) if ra and ra.isdigit() else 5 * (2 ** i)
-                progress(f"資料來源要求放慢，等 {min(wait, 90)} 秒後繼續…")
-                time.sleep(min(wait, 90))
-            else:
-                time.sleep(2 * (i + 1))
+                start_cooldown()
+                raise cooldown_error()
+            time.sleep(2 * (i + 1))
         except Exception as e:  # noqa
             last = e
             time.sleep(2 * (i + 1))
-    if isinstance(last, urllib.error.HTTPError) and last.code == 429:
-        raise RuntimeError("資料來源暫時限制查詢次數（429），請等 1～2 分鐘再查，或把掃描頁數調小。")
     raise RuntimeError(f"API 失敗：{url}：{last}")
 
 
-MIN_INTERVAL = 0.5   # 順利時最快的請求間隔（秒）
+MIN_INTERVAL = 1.5   # 順利時最快的請求間隔（秒）；一次一筆
 MAX_INTERVAL = 6.0   # 一直被限流時最慢的間隔
 
 
@@ -146,7 +181,8 @@ def rate_feedback(limited):
         _rate_file(lambda t, iv: (t, max(MIN_INTERVAL, iv * 0.95)))
 
 
-def pmap(fn, items, workers=3, label="分析案件"):
+def pmap(fn, items, workers=1, label="分析案件"):
+    workers = 1  # 一次只查一筆，比較不會被限流
     items = list(items)
     n, done = len(items), [0]
     if n > 1:
@@ -283,6 +319,8 @@ def search_raw(query, max_pages=3, since=None):
     for page in range(1, max_pages + 1):
         try:
             d = get("searchbytitle", {"query": query, "page": page}, ttl=3600)
+        except CooldownError:
+            raise
         except RuntimeError:
             if page == 1:
                 raise
@@ -332,8 +370,13 @@ def latest_per_case(recs):
 
 def fetch_case(unit_id, job):
     # 先用短快取抓；若已決標/無法決標，就把結果當成長期有效
-    d = get("tender", {"unit_id": unit_id, "job_number": job}, ttl=3 * 3600)
-    return d
+    def final(d):
+        rs = d.get("records") or []
+        if not rs:
+            return False
+        last = max(rs, key=lambda r: (r["date"], r.get("filename", "")))
+        return kind_of(last["brief"].get("type")) in ("award", "failed")
+    return get("tender", {"unit_id": unit_id, "job_number": job}, ttl=3 * 3600, perm_if=final)
 
 
 def parse_case(d, unit_id=None, job=None):
@@ -453,6 +496,8 @@ def parse_case(d, unit_id=None, job=None):
 def get_case(unit_id, job):
     try:
         return parse_case(fetch_case(unit_id, job), unit_id, job)
+    except CooldownError:
+        raise
     except Exception as e:  # noqa
         return {"unit_id": unit_id, "job_number": job, "error": str(e)}
 
@@ -469,6 +514,8 @@ def case_history(case, max_rounds=8):
     for q in qs:
         try:
             recs = search_raw(q, max_pages=3)
+        except CooldownError:
+            raise
         except Exception:
             recs = []
         recs = [r for r in recs if r.get("unit_id") == case["unit_id"]
@@ -578,6 +625,8 @@ def cmd_new(a):
         ttl = 3600 if i < 2 else None
         try:
             d = get("listbydate", {"date": day.strftime("%Y%m%d")}, ttl=ttl)
+        except CooldownError:
+            raise
         except Exception as e:  # noqa
             PARTIAL.append(f"{day:%m/%d} 的公告沒抓到（{str(e)[:60]}）")
             continue
@@ -623,6 +672,8 @@ def peers_from_market(q, years=3, sample=60, region=None):
         for page in range(1, 11):
             try:
                 d = get("searchbytitle", {"query": term, "page": page}, ttl=3600)
+            except CooldownError:
+                raise
             except RuntimeError:
                 PARTIAL.append(f"同類案「{term}」只掃到第 {page - 1} 頁（資料來源限流）")
                 break
@@ -636,7 +687,7 @@ def peers_from_market(q, years=3, sample=60, region=None):
                 break
         return got
 
-    recs = [r for rs in pmap(scan, ors or [q], workers=4, label="掃描關鍵字") for r in rs]
+    recs = [r for rs in pmap(scan, ors or [q], label="掃描關鍵字") for r in rs]
     awards = latest_per_case(recs)[:sample]
     cases = [c for c in pmap(lambda r: get_case(r["unit_id"], r["job_number"]), awards)
              if c and not c.get("error") and c.get("award")]
@@ -809,6 +860,8 @@ def vendor_award_cases(vid, years, limit):
     for page in range(1, 30):
         try:
             d = get("searchbycompanyid", {"query": vid, "page": page}, ttl=6 * 3600)
+        except CooldownError:
+            raise
         except RuntimeError:
             if page == 1:
                 raise
@@ -935,6 +988,8 @@ def cmd_h2h(a):
     for page in range(1, 30):
         try:
             d = get("searchbycompanyid", {"query": va, "page": page}, ttl=6 * 3600)
+        except CooldownError:
+            raise
         except RuntimeError:
             if page == 1:
                 raise
@@ -1044,6 +1099,8 @@ def cmd_unit(a):
     for page in range(1, a.pages + 1):
         try:
             d = get("listbyunit", {"unit_id": uid, "page": page}, ttl=6 * 3600)
+        except CooldownError:
+            raise
         except RuntimeError:
             if page == 1:
                 raise
@@ -1164,11 +1221,15 @@ def cmd_find(a):
         q = a.name.replace("臺", "台")
         res["units"] = sorted([{"unit_id": k, "name": v} for k, v in units.items()
                                if q in v.replace("臺", "台")], key=lambda x: len(x["name"]))[:15]
+    except CooldownError:
+        raise
     except Exception as e:  # noqa
         res["units_error"] = str(e)
     try:
         _, cands = resolve_vendor(a.name)
         res["vendors"] = cands
+    except CooldownError:
+        raise
     except Exception as e:  # noqa
         res["vendors_error"] = str(e)
     out(res)
@@ -1214,7 +1275,7 @@ def main():
     s.add_argument("unit")
     s.add_argument("job")
     s.add_argument("--q", help="同類案關鍵字，例「影片 OR 宣傳片」")
-    s.add_argument("--sample", type=int, default=60)
+    s.add_argument("--sample", type=int, default=40)
     s.add_argument("--limit", type=int, default=10)
     s.set_defaults(fn=cmd_bidders)
 
@@ -1224,13 +1285,13 @@ def main():
     s.add_argument("--q")
     s.add_argument("--region")
     s.add_argument("--years", type=int, default=3)
-    s.add_argument("--sample", type=int, default=80)
+    s.add_argument("--sample", type=int, default=40)
     s.set_defaults(fn=cmd_price)
 
     s = sp.add_parser("vendor")
     s.add_argument("name", help="廠商名稱片段或 8 碼統編")
     s.add_argument("--years", type=int, default=3)
-    s.add_argument("--limit", type=int, default=120)
+    s.add_argument("--limit", type=int, default=80)
     s.add_argument("--show", type=int, default=15)
     s.set_defaults(fn=cmd_vendor)
 
@@ -1245,15 +1306,15 @@ def main():
     s.add_argument("--q", help="只看標題含這些字的案子")
     s.add_argument("--years", type=int, default=3)
     s.add_argument("--pages", type=int, default=5)
-    s.add_argument("--limit", type=int, default=60)
+    s.add_argument("--limit", type=int, default=40)
     s.set_defaults(fn=cmd_unit)
 
     s = sp.add_parser("market")
     s.add_argument("q")
     s.add_argument("--years", type=int, default=5)
     s.add_argument("--unit")
-    s.add_argument("--pages", type=int, default=12)
-    s.add_argument("--sample", type=int, default=80)
+    s.add_argument("--pages", type=int, default=6)
+    s.add_argument("--sample", type=int, default=40)
     s.set_defaults(fn=cmd_market)
 
     s = sp.add_parser("retender")
@@ -1261,7 +1322,7 @@ def main():
     s.add_argument("--unit")
     s.add_argument("--months", type=int, default=6)
     s.add_argument("--min-rounds", type=int, default=3)
-    s.add_argument("--pages", type=int, default=12)
+    s.add_argument("--pages", type=int, default=6)
     s.add_argument("--limit", type=int, default=20)
     s.set_defaults(fn=cmd_retender)
 

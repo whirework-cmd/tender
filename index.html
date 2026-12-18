@@ -140,7 +140,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
   <form class="q" data-p="vendor">
     <label>廠商名稱或統編<input class="wide" name="name" required placeholder="可只打關鍵幾個字，異體字也找得到"></label>
     <label>近幾年<input name="years" type="number" value="3" min="1" max="25" style="width:70px"></label>
-    <label>分析件數上限<input name="limit" type="number" value="120" min="10" style="width:90px"></label>
+    <label>分析件數上限<input name="limit" type="number" value="80" min="10" style="width:90px"></label>
     <button class="go">查詢</button>
   </form>
   <div class="recent"></div>
@@ -162,7 +162,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
   <form class="q" data-p="market">
     <label>關鍵字<input class="wide" name="q" required value="宣傳影片 OR 形象影片 OR 微電影"></label>
     <label>近幾年<input name="years" type="number" value="5" min="1" style="width:70px"></label>
-    <label>金額抽樣件數<input name="sample" type="number" value="80" min="10" style="width:80px"></label>
+    <label>金額抽樣件數<input name="sample" type="number" value="40" min="10" style="width:80px"></label>
     <button class="go">分析</button>
   </form>
   <div class="recent"></div>
@@ -222,9 +222,9 @@ const PAGES={
       const k=f.kind||'open';if(k==='open')p.open=1;else if(k!=='all')p.kind=k;return['search',p]},
     label:f=>(f.new?'新上網：':'搜尋：')+f.q, render:(d,f,m)=>rSearch(f.new?{...d,shown:d.count,isNew:1}:d,f,m)},
   case:{name:'單案分析',req:['unit','job'],api:f=>['case',{unit:f.unit,job:f.job}],label:(f,d)=>d?.title||('案號 '+f.job),render:rCase},
-  vendor:{name:'廠商',req:['name'],api:f=>['vendor',{name:f.name,years:f.years||3,limit:f.limit||120}],label:(f,d)=>d?.vendor||f.name,render:rVendor},
+  vendor:{name:'廠商',req:['name'],api:f=>['vendor',{name:f.name,years:f.years||3,limit:f.limit||80}],label:(f,d)=>d?.vendor||f.name,render:rVendor},
   unit:{name:'機關',req:['unit'],api:f=>['unit',{unit:f.unit,q_f:f.q_f,years:f.years||3}],label:(f,d)=>(d?.unit||f.unit)+(f.q_f?'（'+f.q_f+'）':''),render:rUnit},
-  market:{name:'市場行情',req:['q'],api:f=>['market',{q:f.q,years:f.years||5,sample:f.sample||80}],label:f=>'行情：'+f.q,render:rMarket},
+  market:{name:'市場行情',req:['q'],api:f=>['market',{q:f.q,years:f.years||5,sample:f.sample||40}],label:f=>'行情：'+f.q,render:rMarket},
   retender:{name:'快要再招標',req:['q'],api:f=>['retender',{q:f.q,months:f.months||6,min_rounds:f.min_rounds||3}],label:f=>'再招標：'+f.q,render:rRetender},
   h2h:{name:'兩家交手',req:['a','b'],api:f=>['h2h',{a:f.a,b:f.b,years:f.years||5}],label:(f,d)=>(d?.A||f.a)+' vs '+(d?.B||f.b),render:rH2H},
 };
