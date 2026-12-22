@@ -51,7 +51,9 @@ class Out(Exception):
 
 
 # ---------------------------------------------------------------- HTTP（慢慢來）
-IV = [3.5]
+TOKEN = os.environ.get("PCC_TOKEN", "").strip()
+MIN_IV = 1.0 if TOKEN else 6.0   # 沒金鑰時每 6 秒一次（訪客額度很低）
+IV = [MIN_IV]
 LAST = [0.0]
 
 
@@ -66,16 +68,19 @@ def get(path, params, budget_end):
             time.sleep(w)
         LAST[0] = time.time()
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            hd = {"User-Agent": UA}
+            if TOKEN:
+                hd["Authorization"] = "Bearer " + TOKEN
+            req = urllib.request.Request(url, headers=hd)
             with urllib.request.urlopen(req, timeout=60) as r:
                 d = json.loads(r.read().decode("utf-8"))
             STATS["calls"] += 1
-            IV[0] = max(3.5, IV[0] * 0.98)
+            IV[0] = max(MIN_IV, IV[0] * 0.98)
             return d
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 STATS["limited"] += 1
-                IV[0] = min(8.0, IV[0] * 1.6)
+                IV[0] = min(20.0, IV[0] * 1.6)
                 ra = e.headers.get("Retry-After")
                 s = int(ra) if ra and ra.isdigit() else wait429
                 log(f"被限流，等 {s} 秒（間隔調為 {IV[0]:.1f}s）")

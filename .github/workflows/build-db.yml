@@ -35,6 +35,8 @@ jobs:
             git reset -q
           fi
       - name: 抓新公告、補歷史、抓詳細資料
+        env:
+          PCC_TOKEN: ${{ secrets.PCC_TOKEN }}
         run: python3 tools/build_db.py --out out --minutes ${{ inputs.minutes || '150' }}
       - name: 存回 data 分支
         run: |
