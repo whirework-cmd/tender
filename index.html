@@ -193,7 +193,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 </section>
 </main>
 
-<footer class="foot"><span style="flex-basis:100%">資料來源：政府電子採購網（經 <a class="lk" href="https://pcc-api.openfun.app" target="_blank" rel="noopener">g0v pcc-api</a>）。查詢都在你的瀏覽器裡執行，查過的資料暫存在這台裝置上。</span><button class="ghost" type="button" id="clearCache">清除暫存</button><button class="ghost" type="button" id="setToken">API 金鑰</button><span id="tokState"></span></footer>
+<footer class="foot"><span style="flex-basis:100%">資料來源：政府電子採購網（經 <a class="lk" href="https://pcc-api.openfun.app" target="_blank" rel="noopener">g0v pcc-api</a>）。查詢都在你的瀏覽器裡執行，查過的資料暫存在這台裝置上。</span><button class="ghost" type="button" id="clearCache">清除暫存</button><button class="ghost" type="button" id="setToken">API 金鑰</button><span id="tokState"></span><span id="dbState" style="flex-basis:100%;opacity:.75"></span></footer>
 <script src="pcc.js"></script>
 <script>
 /* ================= 小工具 ================= */
@@ -427,6 +427,7 @@ addEventListener('keydown',e=>{
 });
 
 $('#clearCache').onclick=async()=>{await PCC.clearCache();sessionStorage.clear();MEM.clear();alert('暫存已清除')};
+PCC.dbInfo().then(m=>{const e=$('#dbState');if(!e)return;if(!m){e.textContent='本機資料庫：尚未建立（查詢會直接向資料來源要，比較慢）';return}const t=new Date(m.updated);e.textContent=`本機資料庫：影片相關公告 ${m.rows.toLocaleString()} 則、詳細資料 ${m.cases.toLocaleString()} 件，${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 更新`});
 const drawTok=()=>{$('#tokState').textContent=PCC.getToken()?'（已設定金鑰）':'（訪客身分）'};drawTok();
 $('#setToken').onclick=()=>{const t=prompt('貼上歐噴資料庫（data.openfun.tw）的 API 金鑰。只會存在這台裝置的瀏覽器裡。\n留空按確定＝清除金鑰、改用訪客身分。',PCC.getToken());if(t===null)return;PCC.setToken(t);drawTok()};
 /* 啟動 */

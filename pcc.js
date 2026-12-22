@@ -221,6 +221,69 @@
   }
   const qs = p => new URLSearchParams(Object.entries(p || {})).toString();
 
+  /* ------------------------------------------------ 預建資料庫（GitHub Actions 每幾小時更新，放在 data/）
+   * 影片相關關鍵字的公告索引＋案件詳細資料。查得到就直接用，查不到才現場向 pcc-api 要。 */
+  const LDB = (() => {
+    let p = null;
+    const base = (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]localdb/.test(location.search))
+      ? new URL('data/', location.href).href
+      : 'https://raw.githubusercontent.com/whirework-cmd/tender/data/';
+    const shards = new Map();
+    function load() {
+      if (!p) p = (async () => {
+        try {
+          const mr = await fetch(base + 'meta.json', {cache: 'no-cache'});
+          if (!mr.ok) return null;
+          const meta = await mr.json();
+          const ir = await fetch(base + 'index.json?v=' + encodeURIComponent(meta.updated));
+          if (!ir.ok) return null;
+          const rows = (await ir.json()).rows || [];
+          const recs = rows.map(r => ({date: r[0], filename: r[1], unit_id: r[2], job_number: r[3], unit_name: r[6],
+            brief: {type: r[4], title: r[5], category: r[7] || undefined, companies: {ids: r[8] || [], names: r[9] || []}}}));
+          const latest = new Map();
+          for (const r of recs) { const k = r.unit_id + '|' + r.job_number; if (r.date > (latest.get(k) || 0)) latest.set(k, r.date); }
+          return {meta, recs, latest};
+        } catch (e) { return null; }
+      })();
+      return p;
+    }
+    async function hex2(s) {
+      const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
+      return new Uint8Array(b)[0].toString(16).padStart(2, '0');
+    }
+    async function getCase(uid, job) {
+      const db = await load();
+      if (!db || !(typeof crypto !== 'undefined' && crypto.subtle)) return null;
+      const k = uid + '|' + job, lat = db.latest.get(k);
+      if (!lat) return null;
+      const s = await hex2(k);
+      if (!shards.has(s)) shards.set(s, fetch(base + 'case/' + s + '.json?v=' + encodeURIComponent(db.meta.updated))
+        .then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+      const d = (await shards.get(s))[k];
+      if (!d || !d.records || !d.records.length) return null;
+      if (Math.max(...d.records.map(r => +r.date)) < lat) return null;   // 之後又有新公告 → 現場抓最新的
+      return d;
+    }
+    // 關鍵字被資料庫涵蓋才用本機結果（標題含收錄關鍵字的公告全都在索引裡）
+    async function search(query, maxPages, since) {
+      const db = await load();
+      if (!db) return null;
+      const words = String(query || '').trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return null;
+      let cov = null;
+      for (const w of words) for (const [k, d] of Object.entries(db.meta.keywords || {}))
+        if (w.includes(k) && (cov === null || d < cov)) cov = d;
+      if (cov === null) return null;
+      let out = db.recs.filter(r => words.every(w => (r.brief.title || '').includes(w)));
+      const sinceI = since ? +ymdStr(since) : 0, floor = db.meta.floor || 0, enough = out.length >= maxPages * 100;
+      if (cov && !(sinceI && sinceI >= cov) && !enough) return null;
+      if (sinceI && sinceI < floor && !enough) return null;
+      if (since) out = out.filter(r => ymd(r.date) >= since);
+      return out;
+    }
+    return {load, getCase, search};
+  })();
+
   /* ------------------------------------------------ 每次查詢一個執行環境 */
   function createRun(opts) {
     const signal = opts.signal, partial = [];
@@ -299,6 +362,8 @@
 
     /* ---------- 搜尋 */
     async function searchRaw(query, maxPages = 3, since = null) {
+      const loc = await LDB.search(query, maxPages, since);
+      if (loc) return loc;
       let out = [];
       for (let page = 1; page <= maxPages; page++) {
         let d;
@@ -433,6 +498,10 @@
       const final = d => { const rs = d.records || []; if (!rs.length) return false;
         const last = rs.reduce((m, r) => (r.date > m.date || (r.date === m.date && String(r.filename || '') > String(m.filename || '')) ? r : m), rs[0]);
         const k = kindOf((last.brief || {}).type); return k === 'award' || k === 'failed'; };
+      try {
+        const loc = await LDB.getCase(unitId, job);
+        if (loc) return parseCase(loc, unitId, job);
+      } catch (e) {}
       try { return parseCase(await get('tender', {unit_id: unitId, job_number: job}, 3 * 3600, final), unitId, job); }
       catch (e) { if (e.name === 'AbortError' || e.fatal) throw e; return {unit_id: unitId, job_number: job, error: e.message}; }
     }
@@ -1015,5 +1084,5 @@
     return out;
   }
 
-  global.PCC = {run, clearCache, getToken, setToken, cooldownLeft, _test: {coreTitle, seqRatio, sameTitle, splitTerms, titleMatch, pct, money, rocToIso, kindOf}};
+  global.PCC = {run, dbInfo: async () => { const d = await LDB.load(); return d && d.meta; }, clearCache, getToken, setToken, cooldownLeft, _test: {coreTitle, seqRatio, sameTitle, splitTerms, titleMatch, pct, money, rocToIso, kindOf}};
 })(typeof window !== 'undefined' ? window : globalThis);

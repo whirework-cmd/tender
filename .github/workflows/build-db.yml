@@ -1,0 +1,43 @@
+name: 更新標案資料庫
+
+# 資料放在 data 分支，每次只留一個版本（強制覆蓋），儲存庫才不會越長越大。
+# 網頁從 raw.githubusercontent.com/whirework-cmd/tender/data/ 讀取。
+
+on:
+  schedule:
+    # 每 3 小時一次；第一次要跑好幾輪才補完歷史資料
+    - cron: "15 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-db
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v4
+      - name: 取上次的資料
+        run: |
+          mkdir -p out
+          if git ls-remote --exit-code origin data >/dev/null; then
+            git fetch -q --depth 1 origin data
+            git --work-tree=out checkout FETCH_HEAD -- .
+            git reset -q
+          fi
+      - name: 抓新公告、補歷史、抓詳細資料
+        run: python3 tools/build_db.py --out out --minutes 150
+      - name: 存回 data 分支
+        run: |
+          cd out
+          git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "標案資料庫 $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
