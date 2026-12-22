@@ -8,6 +8,10 @@ on:
     # 每 3 小時一次；第一次要跑好幾輪才補完歷史資料
     - cron: "15 */3 * * *"
   workflow_dispatch:
+    inputs:
+      minutes:
+        description: "最多跑幾分鐘"
+        default: "150"
 
 permissions:
   contents: write
@@ -31,7 +35,7 @@ jobs:
             git reset -q
           fi
       - name: 抓新公告、補歷史、抓詳細資料
-        run: python3 tools/build_db.py --out out --minutes 150
+        run: python3 tools/build_db.py --out out --minutes ${{ inputs.minutes || '150' }}
       - name: 存回 data 分支
         run: |
           cd out
