@@ -286,6 +286,8 @@ def main():
                 flush()
     except Out:
         log("時間到，下次接著做")
+    except Exception as e:  # noqa  被擋太久等：先存已抓到的，下次接著做
+        log("中斷：", e)
     finally:
         flush(final=True)
         log(f"本次 API {STATS['calls']} 次、被限流 {STATS['limited']} 次、{(time.time() - T0) / 60:.1f} 分鐘")
