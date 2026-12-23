@@ -348,6 +348,9 @@
       const n = items.length, out = new Array(n);
       let next = 0, done = 0;
       if (n > 1) progress(`${label} 0/${n}`);
+      // 案件清單：先同時把資料庫檔案下載好（不經過 pcc-api，不受限流影響）
+      const ids = items.map(x => Array.isArray(x) ? x : x && x.unit_id && x.job_number ? [x.unit_id, x.job_number] : null).filter(Boolean);
+      if (ids.length > 1) await Promise.all(ids.map(([u, j]) => LDB.getCase(u, j).catch(() => null)));
       async function worker() {
         while (next < n) {
           const i = next++;
