@@ -434,7 +434,7 @@ addEventListener('keydown',e=>{
 });
 
 $('#clearCache').onclick=async()=>{await PCC.clearCache();sessionStorage.clear();MEM.clear();alert('暫存已清除')};
-PCC.dbInfo().then(m=>{const e=$('#dbState');if(!e)return;if(!m){e.textContent='本機資料庫：尚未建立（查詢會直接向資料來源要，比較慢）';return}const t=new Date(m.updated);e.textContent=`本機資料庫：影片相關公告 ${m.rows.toLocaleString()} 則、詳細資料 ${m.cases.toLocaleString()} 件，${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 更新`});
+PCC.dbInfo().then(m=>{const e=$('#dbState');if(!e)return;if(!m){e.textContent='雲端資料庫：尚未建立（查詢會直接向資料來源要，比較慢）';return}const t=new Date(m.updated);e.textContent=`雲端資料庫：影片相關公告 ${m.rows.toLocaleString()} 則、詳細資料 ${m.cases.toLocaleString()} 件，${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 更新`});
 const drawTok=()=>{$('#tokState').textContent=PCC.getToken()?'（已設定金鑰）':'（訪客身分）'};drawTok();
 $('#setToken').onclick=()=>{const t=prompt('貼上歐噴資料庫（data.openfun.tw）的 API 金鑰。只會存在這台裝置的瀏覽器裡。\n留空按確定＝清除金鑰、改用訪客身分。',PCC.getToken());if(t===null)return;PCC.setToken(t);drawTok()};
 /* 啟動 */
