@@ -43,6 +43,9 @@ button{font:inherit;cursor:pointer}
 .ghost{background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:4px 10px;font-size:12.5px}
 .ghost:hover{color:var(--acc);border-color:var(--acc)}
 .hint{font-size:12.5px;color:var(--mute);margin:0 2px 12px}
+.chips{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}
+.chips button{background:none;border:1px solid var(--line);color:var(--mute);border-radius:20px;padding:4px 11px;font-size:12.5px}
+.chips button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--acc2);font-weight:600}
 .recent{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;align-items:center;font-size:12.5px;color:var(--mute)}
 .recent:empty{display:none}
 .recent a{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:3px 11px;color:var(--ink);text-decoration:none;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -111,7 +114,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 
 <section class="panel" id="p-search">
   <form class="q" data-p="search">
-    <label>關鍵字（OR＝或，空格＝且，-詞＝排除）<input class="wide" name="q" value="影片 OR 宣傳片 OR 微電影 OR 紀錄片" required></label>
+    <label>關鍵字（OR＝或，空格＝且，-詞＝排除）<input class="wide" name="q" value="影片 OR 影音 OR 宣傳片 OR 微電影 OR 紀錄片 OR 短片 OR 拍攝 OR 動畫 OR 直播 OR 空拍 OR 剪輯 -監視 -攝影機 -錄影機 -紀錄器 -記錄器 -設備 -器材 -會議紀錄 -會議記錄 -逐字 -聽打 -無人機" required></label>
     <label>狀態<select name="kind"><option value="open">招標中（未截止）</option><option value="award">已決標</option><option value="failed">流標</option><option value="all">全部</option></select></label>
     <label>最近幾天<input name="days" type="number" min="1" placeholder="不限" style="width:86px"></label>
     <label>預算下限<input name="budget_min" type="number" placeholder="元" style="width:116px"></label>
@@ -119,6 +122,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
     <label>掃描頁數<input name="pages" type="number" value="3" min="1" max="50" style="width:70px"></label>
     <button class="go">搜尋</button>
     <button class="sub" type="button" data-new>今天新上網</button>
+    <div class="chips"></div>
   </form>
   <p class="hint">每頁 100 則公告，新到舊；找舊案就把掃描頁數加大。快捷鍵：<kbd>/</kbd> 跳到輸入框、<kbd>Esc</kbd> 取消查詢、<kbd>⌘[</kbd> 返回。</p>
   <div class="recent"></div>
@@ -164,6 +168,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
     <label>近幾年<input name="years" type="number" value="5" min="1" style="width:70px"></label>
     <label>金額抽樣件數<input name="sample" type="number" value="40" min="10" style="width:80px"></label>
     <button class="go">分析</button>
+    <div class="chips"></div>
   </form>
   <div class="recent"></div>
   <div class="out"></div>
@@ -175,6 +180,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
     <label>未來幾個月<input name="months" type="number" value="6" min="1" max="12" style="width:70px"></label>
     <label>至少辦過幾輪<input name="min_rounds" type="number" value="3" min="2" style="width:70px"></label>
     <button class="go">推估</button>
+    <div class="chips"></div>
   </form>
   <p class="hint">依同機關同名案歷年的招標月份推估，不是官方預告。</p>
   <div class="recent"></div>
@@ -195,6 +201,7 @@ kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-
 
 <footer class="foot"><span style="flex-basis:100%">資料來源：政府電子採購網（經 <a class="lk" href="https://pcc-api.openfun.app" target="_blank" rel="noopener">g0v pcc-api</a>）。查詢都在你的瀏覽器裡執行，查過的資料暫存在這台裝置上。</span><button class="ghost" type="button" id="clearCache">清除暫存</button><button class="ghost" type="button" id="setToken">API 金鑰</button><span id="tokState"></span><span id="dbState" style="flex-basis:100%;opacity:.75"></span></footer>
 <script src="pcc.js"></script>
+<script src="keywords.js" defer></script>
 <script>
 /* ================= 小工具 ================= */
 const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];

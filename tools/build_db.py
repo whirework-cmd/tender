@@ -225,6 +225,31 @@ def main():
         if final:
             log(f"存檔：{len(all_rows)} 則公告、{len(fetched)} 件詳細資料")
 
+    def details(floor):
+        latest, titles = {}, {}
+        for r in rows.values():
+            ck = ckey(r[2], r[3])
+            if r[0] > latest.get(ck, 0):
+                latest[ck] = r[0]
+                titles[ck] = r[5]
+        todo = [ck for ck, d in latest.items()
+                if d >= floor and not noise(titles[ck]) and fetched.get(ck, 0) < d]
+        todo.sort(key=lambda ck: -latest[ck])
+        log(f"待抓詳細資料 {len(todo)} 件（{floor} 之後）")
+        for n, ck in enumerate(todo, 1):
+            uid, job = ck.split("|", 1)
+            d = get("tender", {"unit_id": uid, "job_number": job}, end)
+            if d and d.get("records"):
+                s = shard_of(ck)
+                shard(s)[ck] = slim_case(d)
+                dirty_shards.add(s)
+                for r in d["records"]:
+                    add(r)
+            fetched[ck] = latest[ck]
+            if n % 200 == 0:
+                log(f"詳細資料 {n}/{len(todo)}（API {STATS['calls']} 次、限流 {STATS['limited']} 次）")
+                flush()
+
     try:
         # 1. 每日新公告
         for i in range(a.days):
@@ -235,7 +260,10 @@ def main():
                 add(r)
             log(f"{day} 每日公告 {len(d.get('records') or [])} 則，新增 {len(rows) - n0} 則")
 
-        # 2. 歷史回補（關鍵字逐頁）
+        # 2. 最近的案子先抓詳細資料（網頁預設搜「招標中」，只看近 75 天）
+        details(int((today - dt.timedelta(days=80)).strftime("%Y%m%d")))
+
+        # 3. 歷史回補（關鍵字逐頁）
         for k in KEYWORDS:
             if k in cover:
                 continue
@@ -259,31 +287,8 @@ def main():
                     log(f"「{k}」第 {page} 頁（{last_date}），索引 {len(rows)} 則")
                     flush()
 
-        # 3. 逐案詳細資料
-        latest = {}
-        titles = {}
-        for r in rows.values():
-            ck = ckey(r[2], r[3])
-            if r[0] > latest.get(ck, 0):
-                latest[ck] = r[0]
-                titles[ck] = r[5]
-        todo = [ck for ck, d in latest.items()
-                if d >= DETAIL_FLOOR and not noise(titles[ck]) and fetched.get(ck, 0) < d]
-        todo.sort(key=lambda ck: -latest[ck])
-        log(f"待抓詳細資料 {len(todo)} 件")
-        for n, ck in enumerate(todo, 1):
-            uid, job = ck.split("|", 1)
-            d = get("tender", {"unit_id": uid, "job_number": job}, end)
-            if d and d.get("records"):
-                s = shard_of(ck)
-                shard(s)[ck] = slim_case(d)
-                dirty_shards.add(s)
-                for r in d["records"]:
-                    add(r)
-            fetched[ck] = latest[ck]
-            if n % 200 == 0:
-                log(f"詳細資料 {n}/{len(todo)}（API {STATS['calls']} 次、限流 {STATS['limited']} 次）")
-                flush()
+        # 4. 其餘案子的詳細資料
+        details(DETAIL_FLOOR)
     except Out:
         log("時間到，下次接著做")
     except Exception as e:  # noqa  被擋太久等：先存已抓到的，下次接著做
