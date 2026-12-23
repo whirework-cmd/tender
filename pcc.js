@@ -228,16 +228,36 @@
     const base = (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]localdb/.test(location.search))
       ? new URL('data/', location.href).href
       : 'https://raw.githubusercontent.com/whirework-cmd/tender/data/';
-    const shards = new Map();
+    const shards = new Map(), packs = new Map();
+    // 壓縮檔：內容沒變（雜湊相同）就用瀏覽器裡存的，有變才下載
+    function pack(meta, name) {
+      const h = (meta.pub || {})[name];
+      if (!h || typeof DecompressionStream === 'undefined') return Promise.resolve(null);
+      if (!packs.has(name)) packs.set(name, (async () => {
+        const key = 'ldb/' + name, c = await cacheRead(key);
+        if (c && c.data && c.data.h === h) return c.data.d;
+        const r = await fetch(base + 'pub/' + name + '.json.gz?h=' + h);
+        if (!r.ok) return null;
+        const d = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+        await cacheWrite(key, {h, d}, true);
+        return d;
+      })().catch(() => null));
+      return packs.get(name);
+    }
     function load() {
       if (!p) p = (async () => {
         try {
           const mr = await fetch(base + 'meta.json', {cache: 'no-cache'});
           if (!mr.ok) return null;
           const meta = await mr.json();
-          const ir = await fetch(base + 'index.json?v=' + encodeURIComponent(meta.updated));
-          if (!ir.ok) return null;
-          const rows = (await ir.json()).rows || [];
+          const [nw, old] = await Promise.all([pack(meta, 'index-new'), pack(meta, 'index-old')]);
+          let rows;
+          if (nw && old) rows = nw.concat(old);
+          else {
+            const ir = await fetch(base + 'index.json?v=' + encodeURIComponent(meta.updated));
+            if (!ir.ok) return null;
+            rows = (await ir.json()).rows || [];
+          }
           const recs = rows.map(r => ({date: r[0], filename: r[1], unit_id: r[2], job_number: r[3], unit_name: r[6],
             brief: {type: r[4], title: r[5], category: r[7] || undefined, companies: {ids: r[8] || [], names: r[9] || []}}}));
           const latest = new Map();
@@ -256,7 +276,12 @@
       if (!db || !(typeof crypto !== 'undefined' && crypto.subtle)) return null;
       const k = uid + '|' + job, lat = db.latest.get(k);
       if (!lat) return null;
+      const fresh = x => x && x.records && x.records.length && Math.max(...x.records.map(r => +r.date)) >= lat;
+      const rec = await pack(db.meta, 'recent');
+      if (rec && fresh(rec[k])) return rec[k];
       const s = await hex2(k);
+      const sp = await pack(db.meta, 'case/' + s);
+      if (sp) return fresh(sp[k]) ? sp[k] : null;
       if (!shards.has(s)) shards.set(s, fetch(base + 'case/' + s + '.json?v=' + encodeURIComponent(db.meta.updated))
         .then(r => (r.ok ? r.json() : {})).catch(() => ({})));
       const d = (await shards.get(s))[k];

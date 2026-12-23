@@ -15,6 +15,7 @@
 資料來源：政府電子採購網公開公告，經 g0v pcc-api（https://pcc-api.openfun.app）。
 """
 import argparse
+import gzip
 import datetime as dt
 import hashlib
 import json
@@ -180,6 +181,38 @@ def slim_case(d):
     return {"unit_name": d.get("unit_name"), "records": recs}
 
 
+# ---------------------------------------------------------------- 給網頁下載的壓縮檔
+def publish(out, all_rows, meta):
+    """pub/*.json.gz：index-old（很少變）、index-new（最近幾個月）、recent（最近案子的詳細資料）、case/xx。
+    meta["pub"] 記每個檔的內容雜湊，網頁只重新下載有變的檔。"""
+    today = dt.date.today()
+    y, m = (today.year, today.month - 3) if today.month > 3 else (today.year - 1, today.month + 9)
+    cut = y * 10000 + m * 100 + 1
+    pub = {}
+
+    def put(name, obj):
+        raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        path = os.path.join(out, "pub", name + ".json.gz")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(gzip.compress(raw, 9, mtime=0))
+        pub[name] = hashlib.sha1(raw).hexdigest()[:10]
+
+    put("index-old", [r for r in all_rows if r[0] < cut])
+    put("index-new", [r for r in all_rows if r[0] >= cut])
+    recent = {}
+    for i in range(256):
+        s = f"{i:02x}"
+        cases = load(os.path.join(out, "case", f"{s}.json"), {})
+        if cases:
+            put("case/" + s, cases)
+        for k, c in cases.items():
+            if max(int(r["date"]) for r in c["records"]) >= cut:
+                recent[k] = c
+    put("recent", recent)
+    meta["pub"] = pub
+
+
 # ---------------------------------------------------------------- 主程式
 def main():
     ap = argparse.ArgumentParser()
@@ -220,6 +253,8 @@ def main():
                      "floor": FLOOR, "detail_floor": DETAIL_FLOOR, "keywords": cover, "backfill": progress,
                      "rows": len(all_rows), "cases": len(fetched),
                      "source": "政府電子採購網公開公告，經 g0v pcc-api（https://pcc-api.openfun.app）"})
+        if final:
+            publish(out, all_rows, meta)
         save(os.path.join(out, "meta.json"), meta)
         save(os.path.join(out, "state.json"), {"fetched": fetched})
         if final:
